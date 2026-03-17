@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Regardez films, séries et chaînes TV avec vos amis en temps réel." />
+  <meta name="theme-color" content="#0d0d14" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+
+  <!-- HLS.js for m3u8 streams -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, set, get, push, onValue, onChildAdded, serverTimestamp, off }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // ─── FIREBASE CONFIG ───────────────────────────────────────────────────────
+    // Remplacez ces valeurs par votre propre config Firebase :
+    // 1. Allez sur https://console.firebase.google.com
+    // 2. Créez un projet → Realtime Database → Démarrer en mode test
+    // 3. Copiez votre configuration ici
+    const firebaseConfig = {
+      apiKey: "AIzaSyDEMO_REPLACE_WITH_YOUR_KEY",
+      authDomain: "your-project.firebaseapp.com",
+      databaseURL: "https://your-project-default-rtdb.firebaseio.com",
+      projectId: "your-project",
+      storageBucket: "your-project.appspot.com",
+      messagingSenderId: "123456789",
+      appId: "1:123456789:web:abcdef"
+    };
+
+    // Expose Firebase globally
+    window.__firebaseModules = { initializeApp, getDatabase, ref, set, get, push, onValue, onChildAdded, serverTimestamp, off };
+    window.__firebaseConfig = firebaseConfig;
+
+    // Signal that Firebase is ready
+    window.dispatchEvent(new Event("firebase-ready"));
+  </script>
+
+  <link rel="stylesheet" href="style.css" />
+  <title>WatchParty — Regardez ensemble</title>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     NAVIGATION
+═══════════════════════════════════════════════════════════════════════════ -->
+<nav id="navbar">
+  <div class="nav-brand" onclick="showPage('home')">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <circle cx="14" cy="14" r="13" stroke="var(--accent)" stroke-width="2"/>
+      <polygon points="11,9 21,14 11,19" fill="var(--accent)"/>
+    </svg>
+    <span>WatchParty</span>
+  </div>
+  <div class="nav-links">
+    <button onclick="showPage('home')" class="nav-btn" data-page="home">Accueil</button>
+    <button onclick="showPage('tv')" class="nav-btn" data-page="tv">Chaînes TV</button>
+    <button onclick="showPage('create')" class="nav-btn nav-cta" data-page="create">+ Créer une salle</button>
+  </div>
+  <div class="nav-right">
+    <button id="themeToggle" onclick="toggleTheme()" title="Changer le thème">🌙</button>
+    <button id="installBtn" style="display:none" onclick="installPWA()">📲 Installer</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     PAGE ACCUEIL
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="page-home" class="page active">
+  <section class="hero">
+    <div class="hero-bg">
+      <div class="orb orb1"></div>
+      <div class="orb orb2"></div>
+      <div class="orb orb3"></div>
+    </div>
+    <div class="hero-content">
+      <div class="hero-badge">✦ Synchronisé en temps réel</div>
+      <h1 class="hero-title">Regardez ensemble,<br/><em>même à distance</em></h1>
+      <p class="hero-subtitle">Films, YouTube, flux TV en direct — partagez chaque instant avec vos amis en parfaite synchronisation.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary btn-lg" onclick="showPage('create')">
+          <svg width="20" height="20" viewBox="0 0 20 20"><polygon points="8,5 16,10 8,15" fill="currentColor"/></svg>
+          Créer une salle
+        </button>
+        <button class="btn btn-ghost btn-lg" onclick="document.getElementById('joinInput').focus(); showPage('join')">
+          Rejoindre avec un code
+        </button>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><span class="stat-num">HD</span><span class="stat-label">Qualité vidéo</span></div>
+        <div class="stat-sep"></div>
+        <div class="stat"><span class="stat-num">0ms</span><span class="stat-label">Latence sync</span></div>
+        <div class="stat-sep"></div>
+        <div class="stat"><span class="stat-num">∞</span><span class="stat-label">Participants</span></div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="mockup-screen">
+        <div class="mockup-bar">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="mockup-content">
+          <div class="mockup-video">
+            <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="rgba(229,57,53,0.2)" stroke="#e53935" stroke-width="1.5"/><polygon points="16,13 30,20 16,27" fill="#e53935"/></svg>
+          </div>
+          <div class="mockup-chat">
+            <div class="mock-msg"><span class="mock-avatar">🦊</span><span>Trop bien cette scène !</span></div>
+            <div class="mock-msg"><span class="mock-avatar">🐺</span><span>Pause 2 secondes svp</span></div>
+            <div class="mock-msg self"><span>ok j'arrive 😄</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features">
+    <h2 class="section-title">Tout ce qu'il vous faut</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🎬</div>
+        <h3>Films & Vidéos</h3>
+        <p>Importez un fichier MP4, collez un lien direct ou une URL YouTube.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📺</div>
+        <h3>Chaînes TV en direct</h3>
+        <p>TF1, BFM TV, CNN et plus — tous les flux m3u8 synchronisés.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <h3>Synchronisation parfaite</h3>
+        <p>Play, pause, seek — chaque action est partagée instantanément via Firebase.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💬</div>
+        <h3>Chat en direct</h3>
+        <p>Réagissez avec des emojis, discutez en temps réel pendant le visionnage.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔒</div>
+        <h3>Salles privées</h3>
+        <p>Chaque salle a un code unique à 6 caractères. Partagez uniquement avec vos amis.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📱</div>
+        <h3>PWA installable</h3>
+        <p>Installez l'app sur mobile ou desktop. Fonctionne hors-ligne pour l'interface.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     PAGE CRÉER UNE SALLE
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="page-create" class="page">
+  <div class="form-page">
+    <div class="form-card">
+      <div class="form-header">
+        <h2>Créer une salle</h2>
+        <p>Configurez votre session de visionnage</p>
+      </div>
+
+      <!-- Pseudo -->
+      <div class="form-group">
+        <label>Votre pseudo</label>
+        <input type="text" id="createUsername" placeholder="Ex : Alex 🎬" maxlength="20" />
+      </div>
+
+      <!-- Nom de la salle -->
+      <div class="form-group">
+        <label>Nom de la salle <span class="optional">(optionnel)</span></label>
+        <input type="text" id="roomName" placeholder="Ex : Soirée Netflix" maxlength="30" />
+      </div>
+
+      <!-- Source vidéo -->
+      <div class="form-group">
+        <label>Source vidéo <span class="optional">(optionnel, modifiable plus tard)</span></label>
+        <div class="tabs-mini">
+          <button class="tab-mini active" data-tab="url" onclick="setVideoTab('url', this)">🔗 URL</button>
+          <button class="tab-mini" data-tab="youtube" onclick="setVideoTab('youtube', this)">▶ YouTube</button>
+          <button class="tab-mini" data-tab="file" onclick="setVideoTab('file', this)">📁 Fichier</button>
+          <button class="tab-mini" data-tab="tv" onclick="setVideoTab('tv', this)">📺 TV</button>
+          <button class="tab-mini" data-tab="streaming" onclick="setVideoTab('streaming', this)">🍿 Netflix…</button>
+        </div>
+        <div id="videoTabUrl" class="video-tab-content active">
+          <input type="url" id="videoUrl" placeholder="https://exemple.com/video.mp4 ou .m3u8" />
+        </div>
+        <div id="videoTabYoutube" class="video-tab-content">
+          <input type="url" id="videoYoutube" placeholder="https://www.youtube.com/watch?v=..." />
+        </div>
+        <div id="videoTabFile" class="video-tab-content">
+          <label class="file-drop" id="fileDrop">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M16 4v16M9 11l7-7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 22v4a2 2 0 002 2h20a2 2 0 002-2v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span id="fileDropText">Glissez un fichier MP4 ou cliquez</span>
+            <input type="file" id="videoFile" accept="video/*" style="display:none" onchange="handleFileSelect(this)" />
+          </label>
+        </div>
+        <div id="videoTabTv" class="video-tab-content">
+          <p style="color:var(--text-muted);font-size:.85rem;margin-bottom:.5rem">Sélectionnez une chaîne depuis la bibliothèque TV :</p>
+          <button class="btn btn-ghost btn-sm" onclick="showPage('tv')">📺 Ouvrir la bibliothèque TV</button>
+        </div>
+        <div id="videoTabStreaming" class="video-tab-content">
+          <div class="streaming-grid" id="streamingGrid"></div>
+          <input type="hidden" id="streamingService" value="" />
+          <div id="streamingDetail" style="display:none;margin-top:.75rem;"></div>
+          <input type="url" id="streamingUrl" placeholder="Sélectionnez un service ci-dessus, puis collez le lien" style="margin-top:.5rem" />
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="createRoom()">
+        <svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Créer la salle
+      </button>
+
+      <div class="form-divider"><span>ou</span></div>
+      <button class="btn btn-ghost btn-full" onclick="showPage('join')">Rejoindre une salle existante</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     PAGE REJOINDRE
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="page-join" class="page">
+  <div class="form-page">
+    <div class="form-card">
+      <div class="form-header">
+        <h2>Rejoindre une salle</h2>
+        <p>Entrez le code partagé par votre ami</p>
+      </div>
+      <div class="form-group">
+        <label>Votre pseudo</label>
+        <input type="text" id="joinUsername" placeholder="Ex : Marie 🍿" maxlength="20" />
+      </div>
+      <div class="form-group">
+        <label>Code de la salle</label>
+        <input type="text" id="joinInput" placeholder="Ex : ABC123" maxlength="8"
+               style="text-transform:uppercase;letter-spacing:.2em;font-size:1.4rem;text-align:center"
+               oninput="this.value=this.value.toUpperCase()" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="joinRoom()">
+        Rejoindre la salle →
+      </button>
+      <div class="form-divider"><span>ou</span></div>
+      <button class="btn btn-ghost btn-full" onclick="showPage('create')">Créer une nouvelle salle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     PAGE TV — BIBLIOTHÈQUE CHAÎNES
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="page-tv" class="page">
+  <div class="tv-page">
+    <div class="tv-header">
+      <h2>📺 Chaînes TV en direct</h2>
+      <p>Sélectionnez une chaîne pour la regarder dans une salle</p>
+    </div>
+    <div class="tv-search">
+      <input type="text" id="tvSearch" placeholder="Rechercher une chaîne..." oninput="filterChannels(this.value)" />
+    </div>
+    <div class="tv-categories" id="tvCategories"></div>
+    <div class="tv-grid" id="tvGrid"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     PAGE SALLE DE VISIONNAGE
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="page-room" class="page">
+  <div class="room-layout">
+
+    <!-- ── Colonne vidéo ─────────────────────────────────────── -->
+    <div class="room-main">
+
+      <!-- Room header -->
+      <div class="room-header">
+        <button class="btn-back" onclick="leaveRoom()">← Quitter</button>
+        <div class="room-info">
+          <span id="roomTitle" class="room-title">Salle WatchParty</span>
+          <span id="roomCode" class="room-code"></span>
+        </div>
+        <div class="room-meta">
+          <span id="viewerCount" class="viewer-count">👁 1</span>
+          <button class="btn btn-ghost btn-sm" onclick="copyRoomLink()">🔗 Inviter</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleMediaPanel()">+ Média</button>
+        </div>
+      </div>
+
+      <!-- Video player -->
+      <div class="player-wrapper" id="playerWrapper">
+        <div class="player-placeholder" id="playerPlaceholder">
+          <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" stroke="var(--text-muted)" stroke-width="1.5" fill="none"/><polygon points="26,20 46,32 26,44" fill="var(--text-muted)"/></svg>
+          <p>Aucun média sélectionné</p>
+          <button class="btn btn-primary btn-sm" onclick="toggleMediaPanel()">Ajouter un média</button>
+        </div>
+        <!-- Native video player -->
+        <video id="videoPlayer" controls style="display:none" crossorigin="anonymous"></video>
+        <!-- YouTube iframe -->
+        <div id="youtubeWrapper" style="display:none">
+          <iframe id="youtubePlayer" frameborder="0" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+        </div>
+      </div>
+
+      <!-- Reactions bar -->
+      <div class="reactions-bar" id="reactionsBar">
+        <div class="reactions-floating" id="reactionsFloating"></div>
+        <button class="reaction-btn" onclick="sendReaction('❤️')">❤️</button>
+        <button class="reaction-btn" onclick="sendReaction('😂')">😂</button>
+        <button class="reaction-btn" onclick="sendReaction('😮')">😮</button>
+        <button class="reaction-btn" onclick="sendReaction('👏')">👏</button>
+        <button class="reaction-btn" onclick="sendReaction('🔥')">🔥</button>
+        <button class="reaction-btn" onclick="sendReaction('💀')">💀</button>
+        <button class="reaction-btn" onclick="sendReaction('😭')">😭</button>
+        <button class="reaction-btn" onclick="sendReaction('⭐')">⭐</button>
+      </div>
+
+      <!-- Media panel (slide down) -->
+      <div class="media-panel" id="mediaPanel" style="display:none">
+        <div class="media-panel-inner">
+          <h4>Changer de média</h4>
+          <div class="tabs-mini">
+            <button class="tab-mini active" data-tab="url2" onclick="setVideoTab('url2', this)">🔗 URL / m3u8</button>
+            <button class="tab-mini" data-tab="youtube2" onclick="setVideoTab('youtube2', this)">▶ YouTube</button>
+            <button class="tab-mini" data-tab="file2" onclick="setVideoTab('file2', this)">📁 Fichier local</button>
+            <button class="tab-mini" data-tab="tv2" onclick="setVideoTab('tv2', this)">📺 TV</button>
+            <button class="tab-mini" data-tab="streaming2" onclick="setVideoTab('streaming2', this)">🍿 Netflix…</button>
+          </div>
+          <div id="videoTabUrl2" class="video-tab-content active">
+            <input type="url" id="newVideoUrl" placeholder="https://... .mp4 ou .m3u8" />
+          </div>
+          <div id="videoTabYoutube2" class="video-tab-content">
+            <input type="url" id="newYoutubeUrl" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <div id="videoTabFile2" class="video-tab-content">
+            <label class="file-drop">
+              <span id="fileDropText2">Glissez un fichier MP4</span>
+              <input type="file" id="newVideoFile" accept="video/*" style="display:none" onchange="handleRoomFileSelect(this)" />
+            </label>
+          </div>
+          <div id="videoTabTv2" class="video-tab-content">
+            <div class="tv-mini-grid" id="tvMiniGrid"></div>
+          </div>
+          <div id="videoTabStreaming2" class="video-tab-content">
+            <div class="streaming-grid streaming-grid-sm" id="streamingGrid2"></div>
+            <input type="hidden" id="streamingService2" value="" />
+            <div id="streamingDetail2" style="display:none;margin-top:.5rem;"></div>
+            <input type="url" id="streamingUrl2" placeholder="Sélectionnez un service, puis collez le lien" style="margin-top:.5rem" />
+          </div>
+          <div style="display:flex;gap:.5rem;margin-top:.75rem">
+            <button class="btn btn-primary btn-sm" onclick="changeMedia()">Changer →</button>
+            <button class="btn btn-ghost btn-sm" onclick="toggleMediaPanel()">Annuler</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Colonne chat ───────────────────────────────────────── -->
+    <div class="room-chat" id="roomChat">
+      <div class="chat-header">
+        <span>💬 Chat</span>
+        <button class="btn-icon" onclick="toggleChat()" title="Masquer le chat">✕</button>
+      </div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="chat-input-area">
+        <div class="emoji-picker" id="emojiPicker" style="display:none">
+          <div class="emoji-grid">
+            😀😂🥹😍🤩😎🥳🤔😮😭😤🤣👍👏🔥❤️⭐💯🎬🍿🎭🎪🎮
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <button class="btn-icon" onclick="toggleEmojiPicker()">😊</button>
+          <input type="text" id="chatInput" placeholder="Votre message..."
+                 onkeydown="if(event.key==='Enter')sendMessage()" maxlength="200" />
+          <button class="btn btn-primary btn-sm" onclick="sendMessage()">↑</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat toggle button (mobile) -->
+    <button class="chat-toggle-btn" id="chatToggleBtn" onclick="toggleChat()">💬</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     TOAST NOTIFICATIONS
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- Scripts -->
+<script src="tv-channels.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
